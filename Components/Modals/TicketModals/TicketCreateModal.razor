@@ -1,0 +1,87 @@
+@using TicketFrontend.DTOs
+
+@if (IsOpen)
+{
+    <div class="modal-backdrop-custom">
+        <div class="ticket-modal basic-card create-modal">
+
+            <div class="modal-header">
+                <i class="@IconClass"></i>
+                <h3>@Title</h3>
+            </div>
+
+            <EditForm Model="Model" OnValidSubmit="HandleSubmit">
+                <DataAnnotationsValidator />
+
+                <div class="form-group">
+                    <label>Titel</label>
+                    <InputText class="form-control" @bind-Value="Model.Title" />
+                    <ValidationMessage For="@(() => Model.Title)" />
+                </div>
+
+                <div class="form-group">
+                    <label>Beschreibung</label>
+                    <InputTextArea class="form-control" @bind-Value="Model.Description" />
+                </div>
+
+                <div class="form-group">
+                    <label>Priorität</label>
+                    <InputSelect class="form-control" @bind-Value="Model.Priority">
+                        @foreach (var priority in Enum.GetValues<TicketPriority>())
+                        {
+                            <option value="@priority">@priority</option>
+                        }
+                    </InputSelect>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" @onclick="Close">
+                        Abbrechen
+                    </button>
+
+                    <button type="submit" class="btn-create">
+                        <i class="@SubmitIconClass"></i>
+                        @SubmitButtonText
+                    </button>
+                </div>
+            </EditForm>
+
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter]
+    public TicketCreateDto Model { get; set; } = new TicketCreateDto();
+
+    [Parameter]
+    public string Title { get; set; } = "Neues Ticket";
+
+    [Parameter]
+    public string SubmitButtonText { get; set; } = "Speichern";
+
+    [Parameter]
+    public string IconClass { get; set; } = "bi bi-plus-circle-fill create-icon";
+
+    [Parameter]
+    public string SubmitIconClass { get; set; } = "bi bi-check-lg me-1";
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    [Parameter]
+    public EventCallback<TicketCreateDto> OnSubmit { get; set; }
+
+    private async Task HandleSubmit()
+    {
+        await OnSubmit.InvokeAsync(Model);
+    }
+
+    private async Task Close()
+    {
+        await OnClose.InvokeAsync();
+    }
+}

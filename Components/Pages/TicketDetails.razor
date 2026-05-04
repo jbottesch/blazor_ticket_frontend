@@ -1,0 +1,261 @@
+@page "/tickets/{Id:int}"
+@using TicketFrontend.Components.Modals
+@using TicketFrontend.Components.Modals.MessageModals
+@using TicketFrontend.Components.Modals.TicketModals
+@using TicketFrontend.DTOs
+@using TicketFrontend.Services
+@inject NavigationManager Nav
+@inject TicketFrontend.Services.TicketMessageService TicketMessageService
+@inject TicketFrontend.Services.TicketService TicketService
+
+<PageTitle>Ticket Details</PageTitle>
+
+<TicketUpdateModal
+    IsOpen="@_isUpdateModalOpen"
+    OnClose="@CloseUpdateModal"
+    Model="@_updateModel"
+    OnSubmit="@UpdateTicket" 
+/>
+
+<TicketMessageCreateModal
+    IsOpen="@_isCreateMessageModalOpen"
+    OnClose="@CloseCreateMessageModal"
+    Model="@_createMessageModel"
+    OnSubmit="@CreateTicketMessage" 
+/>
+
+<DeleteConfirmationModal
+    IsOpen="_isDeleteConfirmationOpen"
+    OnClose="CloseDeleteModal"
+    OnSubmit="DeleteTicket"
+    ObjectTitle="Nachricht"
+/>
+
+
+
+@if (ticket == null)
+{
+    <p>Lade Ticket...</p>
+}
+else
+{
+    <div class="basic-card">
+        <div class="spread-container">
+            <div class="spread-container">
+                <button class="btn-cancel" @onclick="GoBack">
+                    ←
+                </button>
+                <h1 class="page-title">Ticket Details</h1>
+            </div>
+
+            <button type="button" class="btn-update" @onclick="OpenUpdateModal">
+                <i class="bi bi-pencil"></i>
+                <span>Ticket bearbeiten</span>
+            </button>
+        </div>
+        <div class="ticket-detail-grid">
+        <section class="basic-card ticket-info-card">
+            <div class="ticket-header">
+                <div>
+                    <h2>@ticket.Title</h2>
+                    <p>@ticket.Description</p>
+                </div>
+            </div>
+
+            <div class="ticket-meta">
+                <div>
+                    <span>Status</span>
+                    <strong>@ticket.Status</strong>
+                </div>
+
+                <div>
+                    <span>Priorität</span>
+                    <strong>@ticket.Priority</strong>
+                </div>
+
+                <div>
+                    <span>Erstellt</span>
+                    <strong>@ticket.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</strong>
+                </div>
+            </div>
+        </section>
+
+        <section class="basic-card messages-card">
+            
+            <div class="spread-container">
+                <h1 class="page-title">Nachrichten</h1>
+
+                <button class="btn-create" @onclick="OpenCreateMessageModal">
+                    <i class="bi bi-plus-lg"></i>
+                    <span>Neu</span>
+                </button>
+            </div>
+
+            @if (ticket.Messages == null || !ticket.Messages.Any())
+            {
+                <p class="text-muted">
+                    Noch keine Nachrichten vorhanden.<br />
+                    <strong>Erstelle die erste Nachricht 👇</strong>
+                </p>
+            }
+            else
+            {
+                <div class="messages-list">
+                    @foreach (var message in ticket.Messages)
+                    {
+                        <div class="message-card">
+                            <div class="message-header">
+                                <span class="author">@message.Author</span>
+
+                                <div class="meta">
+                                    <span class="date">@message.CreatedAt</span>
+
+                                    <button class="icon-btn delete-btn" @onclick="() => OpenDeleteModal(message.Id)">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <p>@message.Text</p>
+                        </div>
+                    }
+                </div>
+            }
+        </section>
+    </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private TicketReadDto? ticket;
+
+    private bool _isUpdateModalOpen;
+    private bool _isCreateMessageModalOpen;
+    private bool _isDeleteConfirmationOpen;
+
+    private int? selectedTicket;
+
+    private TicketUpdateDto _updateModel = new();
+    private TicketMessageCreateDto _createMessageModel = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadTicket();
+    }
+
+    private async Task LoadTicket()
+    {
+        ticket = await TicketService.GetSingleTicketAsync(Id);
+    }
+
+    private void GoBack()
+    {
+        Nav.NavigateTo("/tickets");
+    }
+
+    // Ticket bearbeiten
+
+    private void OpenUpdateModal()
+    {
+        if (ticket is null)
+            return;
+
+        selectedTicket = ticket.Id;
+
+        _updateModel = new TicketUpdateDto
+        {
+            Title = ticket.Title,
+            Description = ticket.Description,
+            Priority = ticket.Priority,
+            Status = ticket.Status
+        };
+
+        _isUpdateModalOpen = true;
+    }
+
+    private Task CloseUpdateModal()
+    {
+        _isUpdateModalOpen = false;
+        return Task.CompletedTask;
+    }
+
+    private async Task UpdateTicket(TicketUpdateDto dto)
+    {
+        if (selectedTicket is null)
+            return;
+
+        var updatedTicket = await TicketService.UpdateAsync(selectedTicket.Value, dto);
+
+        if (updatedTicket is null)
+            return;
+
+        _isUpdateModalOpen = false;
+        selectedTicket = null;
+
+        await LoadTicket();
+    }
+
+    // Nachricht erstellen
+
+    private void OpenCreateMessageModal()
+    {
+        if (ticket is null)
+            return;
+
+        _createMessageModel = new TicketMessageCreateDto
+        {
+            TicketId = ticket.Id
+        };
+
+        _isCreateMessageModalOpen = true;
+    }
+
+    private Task CloseCreateMessageModal()
+    {
+        _isCreateMessageModalOpen = false;
+        return Task.CompletedTask;
+    }
+
+    private async Task CreateTicketMessage(TicketMessageCreateDto dto)
+    {
+        var createdMessage = await TicketMessageService.CreateAsync(dto);
+
+        if (createdMessage is null)
+            return;
+
+        _isCreateMessageModalOpen = false;
+        _createMessageModel = new TicketMessageCreateDto();
+
+        await LoadTicket();
+    }
+
+    // Nachricht löschen
+
+    private void OpenDeleteModal(int id)
+    {
+        selectedTicket = id;
+        _isDeleteConfirmationOpen = true;
+    }
+
+    private void CloseDeleteModal()
+    {
+        _isDeleteConfirmationOpen = false;
+        selectedTicket = null;
+    }
+
+    private async Task DeleteTicket()
+    {
+        if (selectedTicket is null)
+            return;
+
+        await TicketMessageService.DeleteAsync(selectedTicket.Value);
+
+        selectedTicket = null;
+        _isDeleteConfirmationOpen = false;
+
+        await LoadTicket();
+    }
+}

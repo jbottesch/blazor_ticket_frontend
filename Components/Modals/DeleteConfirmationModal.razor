@@ -1,0 +1,54 @@
+@using TicketFrontend.DTOs
+
+@if (IsOpen)
+{
+    <div class="modal-backdrop-custom">
+        <div class="ticket-modal basic-card delete-modal">
+            
+            <div class="modal-header">
+                <i class="bi bi-exclamation-triangle-fill warning-icon"></i>
+                <h3>@ObjectTitle wirklich löschen?</h3>
+            </div>
+
+            <p class="modal-warning-text">
+                Diese Aktion kann nicht rückgängig gemacht werden!
+            </p>
+
+            <div class="modal-actions">
+                <button type="button" class="btn-cancel" @onclick="Close">
+                    Abbrechen
+                </button>
+
+                <button type="button" class="btn-error" @onclick="Submit">
+                    <i class="bi bi-trash me-1"></i>
+                    Löschen
+                </button>
+            </div>
+
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    [Parameter]
+    public EventCallback OnSubmit { get; set; }
+
+    [Parameter]
+    public string ObjectTitle { get; set; } = "Objekt";
+
+    private async Task Submit()
+    {
+        await OnSubmit.InvokeAsync();
+    }
+
+    private async Task Close()
+    {
+        await OnClose.InvokeAsync();
+    }
+}

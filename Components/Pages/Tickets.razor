@@ -1,0 +1,277 @@
+﻿@page "/tickets"
+@attribute [StreamRendering]
+
+@using TicketFrontend.Components.Modals
+@using TicketFrontend.Components.Modals.TicketModals
+@using TicketFrontend.DTOs
+@using TicketFrontend.Utils
+@inject TicketFrontend.Services.TicketService TicketService
+@inject NavigationManager Nav
+
+<PageTitle>Tickets</PageTitle>
+
+<TicketCreateModal
+    IsOpen="_isCreateModalOpen"
+    OnClose="CloseCreateModal"
+    OnSubmit="CreateTicket" 
+/>
+
+<TicketUpdateModal
+    IsOpen="_isUpdateModalOpen"
+    OnClose="CloseUpdateModal"
+    Model="_updateModel"
+    OnSubmit="UpdateTicket" 
+/>
+
+<DeleteConfirmationModal
+    IsOpen="_isDeleteConfirmationOpen"
+    OnClose="CloseDeleteModal"
+    OnSubmit="DeleteTicket"
+    ObjectTitle="Ticket"
+/>
+
+<div class="basic-card">
+    <div class="spread-container">
+        <h1 class="page-title">Alle Tickets</h1>
+
+        <button class="btn-create" @onclick="OpenCreateModal">
+            <i class="bi bi-plus-lg"></i>
+            <span>Neues Ticket</span>
+        </button>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <p class="text-error">@errorMessage</p>
+    }
+    else if (tickets == null)
+    {
+        <p class="text-muted"><em>Daten werden geladen...</em></p>
+    }
+    else if (tickets.Count == 0)
+    {
+        <p class="text-muted">Keine Tickets vorhanden.</p>
+    }
+    else
+    {
+        
+        <div style="display: flex;">
+            <label class="ticket-label">
+                <input class="ticket-checkbox" type="checkbox"
+                    checked="@includeDone"
+                    @onchange="ToggleIncludeDone" />
+                Abgeschlossene Tickets anzeigen
+            </label>
+            <label class="ticket-label">
+                <input class="ticket-checkbox" type="checkbox"
+                    checked="@sortByPrio"
+                    @onchange="ToggleSortByPrio" />
+                Nach Prio sortieren
+            </label>
+        </div>
+
+        <table class="ticket-table">
+            <thead>
+                <tr>
+                    <th>Id</th>
+                    <th>Titel</th>
+                    <th>Beschreibung</th>
+                    <th>Erstellt am</th>
+                    <th>Status</th>
+                    <th>Prio</th>
+                    <th>Aktionen</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var ticket in tickets)
+                {
+                    <tr @onclick="() => OpenTicket(ticket.Id)" class="clickable-row">
+                        <td>@ticket.Id</td>
+                        <td>@ticket.Title</td>
+                        <td class="description">@ticket.Description</td>
+                        <td>@ticket.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>
+                            <span class="badge @TicketBadgeHelper.GetStatusClass(ticket.Status)">
+                                @ticket.Status
+                            </span>
+                        </td>
+
+                        <td>
+                            <span class="badge @TicketBadgeHelper.GetPriorityClass(ticket.Priority)">
+                                @ticket.Priority
+                            </span>
+                        </td>
+                        <td class="actions">
+                            <button class="icon-btn edit"
+                                    @onclick="() => OpenUpdateModal(ticket)"
+                                    @onclick:stopPropagation="true">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+
+                            <button class="icon-btn delete"
+                                    @onclick="() => OpenDeleteModal(ticket.Id)"
+                                    @onclick:stopPropagation="true">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    private List<TicketReadDto>? tickets;
+    private TicketUpdateDto _updateModel = new TicketUpdateDto();
+
+    private bool _isCreateModalOpen;
+    private bool _isUpdateModalOpen;
+    private bool _isDeleteConfirmationOpen;
+    private string? errorMessage;
+    private int? selectedTicket;
+    private string ticketQueryParams = "";
+    private bool includeDone = false;
+    private bool sortByPrio = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ApplyQueryParams();
+    }
+    private async Task ToggleIncludeDone(ChangeEventArgs e)
+    {
+        includeDone = (bool)e.Value!;
+
+        await ApplyQueryParams();
+    }
+
+    private async Task ToggleSortByPrio(ChangeEventArgs e)
+    {
+        sortByPrio = (bool)e.Value!;
+        await ApplyQueryParams();
+    }
+    
+    private async Task ApplyQueryParams()
+    {
+        var includeDoneString = includeDone ? "" : "status=Open&status=InProgress&";
+        var sortByPrioString = sortByPrio ? "Sort=-priority&" : "Sort=title&";
+        ticketQueryParams = includeDoneString + sortByPrioString;
+
+        await LoadTickets(ticketQueryParams);
+    }
+
+    private void OpenCreateModal()
+    {
+        _isCreateModalOpen = true;
+    }
+
+    private void CloseCreateModal()
+    {
+        _isCreateModalOpen = false;
+    }
+
+    private void OpenUpdateModal(TicketReadDto ticket)
+    {
+        selectedTicket = ticket.Id;
+
+        _updateModel = new TicketUpdateDto
+        {
+            Title = ticket.Title,
+            Description = ticket.Description,
+            Priority = ticket.Priority,
+            Status = ticket.Status
+        };
+
+        _isUpdateModalOpen = true;
+    }
+    private void CloseUpdateModal()
+    {
+        _isUpdateModalOpen = false;
+    }
+
+    private void OpenDeleteModal(int id)
+    {
+        _isDeleteConfirmationOpen = true;
+        selectedTicket = id;
+    }
+
+    private void CloseDeleteModal()
+    {
+        _isDeleteConfirmationOpen = false;
+    }
+
+    //All Tickets
+    private async Task LoadTickets(string ticketQueryParams)
+    {
+        try
+        {
+            tickets = await TicketService.GetTicketsAsync(ticketQueryParams);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Tickets konnten nicht geladen werden: {ex.Message}";
+        }
+    }
+
+    //Crete new Ticket
+    private async Task CreateTicket(TicketCreateDto dto)
+    {
+
+        var createdTicket = await TicketService.CreateAsync(dto);
+        
+
+        if (createdTicket is null)
+        {
+            return;
+        }
+
+        _isCreateModalOpen = false;
+
+        await LoadTickets(ticketQueryParams);
+    }
+
+    //Ticket Details
+
+    private void OpenTicket(int id)
+    {
+        Nav.NavigateTo($"/tickets/{id}");
+    }
+
+    //Update Ticket
+     private async Task UpdateTicket(TicketUpdateDto dto)
+    {
+        if(selectedTicket == null)
+        {
+            return;
+        }
+        
+        var updatedTicket = await TicketService.UpdateAsync(selectedTicket.Value, dto);
+        
+
+        if (updatedTicket is null)
+        {
+            return;
+        }
+
+        _isUpdateModalOpen = false;
+
+        await LoadTickets(ticketQueryParams);
+    }
+
+    //Delete Ticket
+    private async Task DeleteTicket()
+    {
+        if (selectedTicket is null)
+        {
+            return;
+        }
+
+        await TicketService.DeleteAsync(selectedTicket.Value);
+
+        selectedTicket = null;
+        _isDeleteConfirmationOpen = false;
+
+        await LoadTickets(ticketQueryParams);
+    }
+
+}
