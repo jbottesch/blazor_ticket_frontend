@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+.vscode/
+wwwroot/css/*.map
+*.user
+*.suo
+*.log
+appsettings.Development.json
